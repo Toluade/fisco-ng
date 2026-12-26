@@ -9,9 +9,10 @@ import { formatMoney, formatNaira, formatPercent } from "@/lib/utils/format";
 interface TaxBreakdownProps {
   result: TaxCalculationResult;
   mode: "employed" | "self-employed";
+  yearComplete?: boolean; // self-employed only: a past year
 }
 
-export function TaxBreakdown({ result, mode }: TaxBreakdownProps) {
+export function TaxBreakdown({ result, mode, yearComplete = false }: TaxBreakdownProps) {
   const {
     annualGrossIncome,
     annualDeductions,
@@ -39,13 +40,14 @@ export function TaxBreakdown({ result, mode }: TaxBreakdownProps) {
 
   if (!showData) return null;
 
-  const grossLabel = isEmployed ? "Annual Gross Income" : "YTD Gross Income";
+  const period = isEmployed || yearComplete ? "Annual" : "YTD";
+  const grossLabel = `${period} Gross Income`;
   const grossValue = isEmployed ? annualGrossIncome : (ytdGrossIncome ?? 0);
-  const taxableLabel = isEmployed ? "Annual Taxable Income" : "YTD Taxable Income";
+  const taxableLabel = `${period} Taxable Income`;
   const taxableValue = isEmployed ? annualTaxableIncome : (ytdTaxableIncome ?? 0);
   const reliefs = isEmployed ? annualReliefs : ytdReliefs;
   const totalReliefs = isEmployed ? totalAnnualReliefs : totalYtdReliefs;
-  const taxLabel = isEmployed ? "Annual Tax" : "YTD Tax Owed";
+  const taxLabel = isEmployed ? "Annual Tax" : `${period} Tax Owed`;
   const taxValue = isEmployed ? annualTax : (ytdTaxOwed ?? 0);
 
   const breakdownSummary = isEmployed ? formatNaira(annualTax) : formatNaira(ytdTaxOwed ?? 0);
@@ -55,7 +57,7 @@ export function TaxBreakdown({ result, mode }: TaxBreakdownProps) {
       title={
         <>
           Tax Breakdown{" "}
-          {!isEmployed && (
+          {!isEmployed && !yearComplete && (
             <span className="text-muted-foreground font-normal text-sm">(Year-to-Date)</span>
           )}
         </>
