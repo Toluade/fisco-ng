@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils"
 interface CollapsibleCardProps {
   title: React.ReactNode
   subtitle?: React.ReactNode
-  headerExtra?: React.ReactNode
   summary?: React.ReactNode
   defaultOpen?: boolean
   children: React.ReactNode
@@ -16,7 +15,6 @@ interface CollapsibleCardProps {
 export function CollapsibleCard({
   title,
   subtitle,
-  headerExtra,
   summary,
   defaultOpen = true,
   children,
@@ -42,7 +40,6 @@ export function CollapsibleCard({
             </div>
           </CollapsiblePrimitive.Trigger>
           {open && subtitle}
-          {open && headerExtra}
         </CardHeader>
         <CollapsiblePrimitive.Content>
           <CardContent>{children}</CardContent>

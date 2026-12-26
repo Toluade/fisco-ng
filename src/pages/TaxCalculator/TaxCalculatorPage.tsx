@@ -5,17 +5,12 @@ import { SelfEmployedForm } from "@/components/IncomeForm/SelfEmployedForm";
 import { EmployedSummary, SelfEmployedSummary } from "@/components/TaxSummary/TaxSummary";
 import { TaxBreakdown } from "@/components/TaxBreakdown/TaxBreakdown";
 import { calculateTax } from "@/lib/tax/calculator";
-import type { EmployedInputs, Month, SelfEmployedInputs } from "@/lib/tax";
-import { MONTHS } from "@/lib/tax";
-import { loadCurrencyPrefs, loadYtdExpenses, loadYtdIncomes, saveCurrencyPrefs, saveYtdExpenses, saveYtdIncomes } from "@/lib/utils/storage";
+import type { EmployedInputs, SelfEmployedInputs } from "@/lib/tax";
+import { FIRST_TAX_YEAR } from "@/lib/tax";
+import type { YearRecord } from "@/lib/utils/storage";
+import { emptyYearRecord, loadRecords, saveRecords } from "@/lib/utils/storage";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
-
-const currentMonthIndex = new Date().getMonth(); // 0-based
-
-function defaultMonthlyIncomes(): Record<Month, number> {
-  return Object.fromEntries(MONTHS.map((m) => [m, 0])) as Record<Month, number>;
-}
 
 function buildEmployedInputs(overrides?: Partial<EmployedInputs>): EmployedInputs {
   return {
@@ -25,24 +20,6 @@ function buildEmployedInputs(overrides?: Partial<EmployedInputs>): EmployedInput
     includePension: true,
     includeNhf: true,
     includeNhis: true,
-    ...overrides,
-  };
-}
-
-function buildSelfEmployedInputs(
-  overrides?: Partial<SelfEmployedInputs>
-): SelfEmployedInputs {
-  const savedIncomes = loadYtdIncomes();
-  const savedExpenses = loadYtdExpenses();
-  const savedPrefs = loadCurrencyPrefs();
-  return {
-    employmentType: "self-employed",
-    monthlyIncomes: { ...defaultMonthlyIncomes(), ...savedIncomes },
-    monthlyExpenses: { ...defaultMonthlyIncomes(), ...savedExpenses },
-    annualRent: 0,
-    currentMonth: currentMonthIndex,
-    incomeCurrency: savedPrefs?.incomeCurrency ?? "NGN",
-    exchangeRateToNgn: savedPrefs?.exchangeRateToNgn ?? 1,
     ...overrides,
   };
 }
@@ -57,37 +34,43 @@ export function TaxCalculatorPage() {
   const [employedInputs, setEmployedInputs] = useState<EmployedInputs>(
     buildEmployedInputs
   );
-  const [selfEmployedInputs, setSelfEmployedInputs] = useState<SelfEmployedInputs>(
-    buildSelfEmployedInputs
+  const [records, setRecords] = useState(loadRecords);
+
+  // Read on every render, so a tab left open past midnight on the last day of a
+  // month still counts payments dated in the new one
+  const today = new Date();
+  const currentMonthIndex = today.getMonth(); // 0-based
+  const currentYear = Math.max(FIRST_TAX_YEAR, today.getFullYear());
+
+  useEffect(() => {
+    saveRecords(records);
+  }, [records]);
+
+  const selfEmployedInputs = useMemo<SelfEmployedInputs>(
+    () => ({
+      employmentType: "self-employed",
+      year: currentYear,
+      currentMonth: currentMonthIndex,
+      ...(records.years[currentYear] ?? emptyYearRecord()),
+    }),
+    [records.years, currentYear, currentMonthIndex]
   );
-
-  // Persist YTD incomes to localStorage whenever they change
-  useEffect(() => {
-    saveYtdIncomes(selfEmployedInputs.monthlyIncomes);
-  }, [selfEmployedInputs.monthlyIncomes]);
-
-  // Persist YTD expenses to localStorage whenever they change
-  useEffect(() => {
-    saveYtdExpenses(selfEmployedInputs.monthlyExpenses);
-  }, [selfEmployedInputs.monthlyExpenses]);
-
-  // Persist currency prefs to localStorage
-  useEffect(() => {
-    saveCurrencyPrefs({
-      incomeCurrency: selfEmployedInputs.incomeCurrency,
-      exchangeRateToNgn: selfEmployedInputs.exchangeRateToNgn,
-    });
-  }, [selfEmployedInputs.incomeCurrency, selfEmployedInputs.exchangeRateToNgn]);
 
   const handleEmployedChange = useCallback((updates: Partial<EmployedInputs>) => {
     setEmployedInputs((prev) => ({ ...prev, ...updates }));
   }, []);
 
   const handleSelfEmployedChange = useCallback(
-    (updates: Partial<SelfEmployedInputs>) => {
-      setSelfEmployedInputs((prev) => ({ ...prev, ...updates }));
+    (updates: Partial<YearRecord>) => {
+      setRecords((prev) => ({
+        ...prev,
+        years: {
+          ...prev.years,
+          [currentYear]: { ...(prev.years[currentYear] ?? emptyYearRecord()), ...updates },
+        },
+      }));
     },
-    []
+    [currentYear]
   );
 
   // Derived results — synchronous, no useEffect
@@ -124,19 +107,13 @@ export function TaxCalculatorPage() {
         <TabsContent value="self-employed" className="space-y-6">
           <SelfEmployedForm
             inputs={selfEmployedInputs}
+            ytdGrossIncome={selfEmployedResult.ytdGrossIncome ?? 0}
+            defaultCurrency={records.lastCurrency}
             onChange={handleSelfEmployedChange}
+            onCurrencyUsed={(lastCurrency) => setRecords((prev) => ({ ...prev, lastCurrency }))}
           />
-          <SelfEmployedSummary
-            result={selfEmployedResult}
-            incomeCurrency={selfEmployedInputs.incomeCurrency}
-            exchangeRateToNgn={selfEmployedInputs.exchangeRateToNgn}
-          />
-          <TaxBreakdown
-            result={selfEmployedResult}
-            mode="self-employed"
-            incomeCurrency={selfEmployedInputs.incomeCurrency}
-            exchangeRateToNgn={selfEmployedInputs.exchangeRateToNgn}
-          />
+          <SelfEmployedSummary result={selfEmployedResult} />
+          <TaxBreakdown result={selfEmployedResult} mode="self-employed" />
         </TabsContent>
       </Tabs>
     </main>

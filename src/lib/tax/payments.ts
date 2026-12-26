@@ -1,4 +1,4 @@
-import type { ForeignCurrency, Month, Payment } from "./types";
+import type { CurrencyTotals, Month, Payment } from "./types";
 import { MONTHS } from "./types";
 
 // ─── Dates ───────────────────────────────────────────────────────────────────
@@ -14,6 +14,13 @@ export function monthOfDate(isoDate: string): Month {
   return MONTHS[Number(isoDate.slice(5, 7)) - 1];
 }
 
+// ─── Identity ────────────────────────────────────────────────────────────────
+
+// Not crypto.randomUUID: it is missing when the app is opened over plain http
+export function newPaymentId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 // ─── Conversion ──────────────────────────────────────────────────────────────
 
 /** Naira value at the payment's own rate, or null when its rate is missing. */
@@ -24,8 +31,6 @@ export function paymentToNgn(
   if (!payment.rateToNgn || payment.rateToNgn <= 0) return null;
   return payment.amount * payment.rateToNgn;
 }
-
-export type CurrencyTotals = Partial<Record<ForeignCurrency, number>>;
 
 export interface PaymentTotals {
   ngn: number;

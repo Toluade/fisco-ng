@@ -1,4 +1,5 @@
 import { TAX_BRACKETS } from "./brackets";
+import { totalPayments } from "./payments";
 import {
   computeEmployedDeductions,
   computeEmployedReliefs,
@@ -118,8 +119,7 @@ function calculateEmployed(inputs: EmployedInputs): TaxCalculationResult {
 
 function computeMonthlyTaxBreakdown(
   inputs: SelfEmployedInputs,
-  monthsElapsed: number,
-  rate: number
+  monthsElapsed: number
 ): MonthlyTaxRow[] {
   const annualRentRelief = computeRentRelief(inputs.annualRent)?.annualAmount ?? 0;
   const rows: MonthlyTaxRow[] = [];
@@ -129,7 +129,11 @@ function computeMonthlyTaxBreakdown(
 
   for (let i = 0; i < monthsElapsed; i++) {
     const m = MONTHS[i];
-    const grossIncomeNgn = (inputs.monthlyIncomes[m] ?? 0) * rate;
+    const {
+      ngn: grossIncomeNgn,
+      byCurrency: incomeByCurrency,
+      missingRateCount,
+    } = totalPayments(inputs.payments.filter((p) => p.month === m));
     const expenses = inputs.monthlyExpenses[m] ?? 0;
     runningIncome += grossIncomeNgn;
     runningExpenses += expenses;
@@ -139,8 +143,16 @@ function computeMonthlyTaxBreakdown(
     const taxOwed = Math.max(0, ytdTax - prevYtdTax);
     prevYtdTax = ytdTax;
 
-    if (grossIncomeNgn > 0 || expenses > 0) {
-      rows.push({ month: m, grossIncomeNgn, expenses, taxOwed, netIncome: grossIncomeNgn - taxOwed });
+    if (grossIncomeNgn > 0 || expenses > 0 || missingRateCount > 0) {
+      rows.push({
+        month: m,
+        grossIncomeNgn,
+        incomeByCurrency,
+        missingRateCount,
+        expenses,
+        taxOwed,
+        netIncome: grossIncomeNgn - taxOwed,
+      });
     }
   }
   return rows;
@@ -154,10 +166,8 @@ function calculateSelfEmployed(inputs: SelfEmployedInputs): TaxCalculationResult
 
   // Sum YTD income (months up to and including currentMonth)
   const elapsedMonths = MONTHS.slice(0, monthsElapsed) as Month[];
-  const rate = inputs.incomeCurrency === "NGN" ? 1 : inputs.exchangeRateToNgn;
-  const ytdGrossIncome = elapsedMonths.reduce(
-    (sum, m) => sum + (inputs.monthlyIncomes[m] ?? 0) * rate,
-    0
+  const { ngn: ytdGrossIncome, missingRateCount } = totalPayments(
+    inputs.payments.filter((p) => elapsedMonths.includes(p.month))
   );
 
   // Reliefs
@@ -186,7 +196,7 @@ function calculateSelfEmployed(inputs: SelfEmployedInputs): TaxCalculationResult
 
   const effectiveRate = ytdGrossIncome > 0 ? ytdTaxOwed / ytdGrossIncome : 0;
 
-  const monthlyTaxBreakdown = computeMonthlyTaxBreakdown(inputs, monthsElapsed, rate);
+  const monthlyTaxBreakdown = computeMonthlyTaxBreakdown(inputs, monthsElapsed);
 
   return {
     annualGrossIncome: projectedAnnualIncome,
@@ -206,6 +216,7 @@ function calculateSelfEmployed(inputs: SelfEmployedInputs): TaxCalculationResult
     projectedAnnualTax,
     projectedAnnualIncome,
     monthsElapsed,
+    missingRateCount,
     monthlyTaxBreakdown,
     effectiveRate,
   };
