@@ -41,6 +41,21 @@ export const MONTH_LABELS: Record<Month, string> = {
   sep: "September", oct: "October", nov: "November", dec: "December",
 };
 
+// ─── Tax Year ────────────────────────────────────────────────────────────────
+
+export const FIRST_TAX_YEAR = 2026; // NTA 2025 bands apply from 1 January 2026
+
+// ─── Payment ─────────────────────────────────────────────────────────────────
+
+export interface Payment {
+  id: string;
+  month: Month;             // follows `date` whenever there is one
+  date: string | null;      // YYYY-MM-DD; null only for entries from before dates were kept
+  amount: number;           // in `currency`
+  currency: ForeignCurrency;
+  rateToNgn: number | null; // CBN rate on `date`; null for NGN or when not entered yet
+}
+
 // ─── Tax Bracket ─────────────────────────────────────────────────────────────
 
 export interface TaxBracket {
