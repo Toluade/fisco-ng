@@ -10,10 +10,6 @@ export const CURRENCY_SYMBOLS: Record<ForeignCurrency, string> = {
   NGN: "₦", USD: "$", GBP: "£", EUR: "€",
 };
 
-export const DEFAULT_EXCHANGE_RATES: Record<ForeignCurrency, number> = {
-  NGN: 1, USD: 1650, GBP: 2100, EUR: 1750,
-};
-
 // ─── Month identifiers ───────────────────────────────────────────────────────
 
 export type Month =
@@ -55,6 +51,9 @@ export interface Payment {
   currency: ForeignCurrency;
   rateToNgn: number | null; // CBN rate on `date`; null for NGN or when not entered yet
 }
+
+/** Sums of original amounts, per currency. */
+export type CurrencyTotals = Partial<Record<ForeignCurrency, number>>;
 
 // ─── Tax Bracket ─────────────────────────────────────────────────────────────
 
@@ -105,12 +104,11 @@ export interface EmployedInputs {
 
 export interface SelfEmployedInputs {
   employmentType: "self-employed";
-  monthlyIncomes: Record<Month, number>;
+  year: number;
+  payments: Payment[];
   monthlyExpenses: Record<Month, number>;
   annualRent: number;              // full annual rent paid
   currentMonth: number;            // 0-indexed (0 = Jan, 11 = Dec) — last filled month
-  incomeCurrency: ForeignCurrency; // default "NGN"
-  exchangeRateToNgn: number;       // 1 unit → N naira; ignored when NGN (rate = 1)
 }
 
 export type TaxInputs = EmployedInputs | SelfEmployedInputs;
@@ -119,7 +117,9 @@ export type TaxInputs = EmployedInputs | SelfEmployedInputs;
 
 export interface MonthlyTaxRow {
   month: Month;
-  grossIncomeNgn: number;  // NGN equivalent after exchange rate
+  grossIncomeNgn: number;  // each payment converted at its own rate
+  incomeByCurrency: CurrencyTotals; // original amounts behind grossIncomeNgn
+  missingRateCount: number; // payments left out for want of a rate
   expenses: number;        // work expenses in NGN
   taxOwed: number;         // incremental tax this month (NGN)
   netIncome: number;       // grossIncomeNgn − taxOwed
@@ -155,6 +155,7 @@ export interface TaxCalculationResult {
   projectedAnnualTax?: number;
   projectedAnnualIncome?: number;
   monthsElapsed?: number;
+  missingRateCount?: number;
 
   // Monthly breakdown (self-employed mode)
   monthlyTaxBreakdown?: MonthlyTaxRow[];

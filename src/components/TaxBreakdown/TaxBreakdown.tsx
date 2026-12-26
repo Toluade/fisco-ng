@@ -1,19 +1,17 @@
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { Separator } from "@/components/ui/separator";
-import type { BandResult, DeductionItem, ForeignCurrency, MonthlyTaxRow, ReliefItem, TaxCalculationResult } from "@/lib/tax";
+import type { BandResult, DeductionItem, MonthlyTaxRow, ReliefItem, TaxCalculationResult } from "@/lib/tax";
 import { MONTH_LABELS } from "@/lib/tax";
 import { cn } from "@/lib/utils";
-import { formatForeignCurrency, formatNaira, formatPercent } from "@/lib/utils/format";
+import { formatNaira, formatPercent } from "@/lib/utils/format";
 
 interface TaxBreakdownProps {
   result: TaxCalculationResult;
   mode: "employed" | "self-employed";
-  incomeCurrency?: ForeignCurrency;
-  exchangeRateToNgn?: number;
 }
 
-export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }: TaxBreakdownProps) {
+export function TaxBreakdown({ result, mode }: TaxBreakdownProps) {
   const {
     annualGrossIncome,
     annualDeductions,
@@ -50,11 +48,6 @@ export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }
   const taxValue = isEmployed ? annualTax : (ytdTaxOwed ?? 0);
 
   const breakdownSummary = isEmployed ? formatNaira(annualTax) : formatNaira(ytdTaxOwed ?? 0);
-
-  const showFx = !isEmployed && incomeCurrency && incomeCurrency !== "NGN" && exchangeRateToNgn && exchangeRateToNgn > 0;
-  const fxTaxSubValue = showFx
-    ? `≈ ${formatForeignCurrency(ytdTaxOwed ?? 0, incomeCurrency!, exchangeRateToNgn!)}`
-    : undefined;
 
   return (
     <CollapsibleCard
@@ -123,7 +116,7 @@ export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }
         <Separator />
 
         {/* Total */}
-        <BreakdownRow label={taxLabel} value={formatNaira(taxValue)} subValue={fxTaxSubValue} bold highlight />
+        <BreakdownRow label={taxLabel} value={formatNaira(taxValue)} bold highlight />
 
         {/* Monthly PAYE (employed only) */}
         {isEmployed && monthlyTax !== undefined && (
@@ -139,11 +132,7 @@ export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }
         {!isEmployed && monthlyTaxBreakdown && monthlyTaxBreakdown.length > 0 && (
           <>
             <Separator />
-            <MonthlyBreakdownSection
-              rows={monthlyTaxBreakdown}
-              incomeCurrency={showFx ? incomeCurrency : undefined}
-              exchangeRateToNgn={showFx ? exchangeRateToNgn : undefined}
-            />
+            <MonthlyBreakdownSection rows={monthlyTaxBreakdown} />
           </>
         )}
       </div>
@@ -157,7 +146,6 @@ function BreakdownRow({
   label,
   value,
   subLabel,
-  subValue,
   bold = false,
   highlight = false,
   className,
@@ -165,7 +153,6 @@ function BreakdownRow({
   label: string;
   value: string;
   subLabel?: string;
-  subValue?: string;
   bold?: boolean;
   highlight?: boolean;
   className?: string;
@@ -184,20 +171,15 @@ function BreakdownRow({
           <span className="ml-1 text-xs font-normal text-muted-foreground">{subLabel}</span>
         )}
       </span>
-      <div className="text-right">
-        <span
-          className={cn(
-            "tabular-nums text-sm",
-            bold ? "font-semibold" : "",
-            highlight && "text-primary font-bold text-base"
-          )}
-        >
-          {value}
-        </span>
-        {subValue && (
-          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{subValue}</p>
+      <span
+        className={cn(
+          "tabular-nums text-sm",
+          bold ? "font-semibold" : "",
+          highlight && "text-primary font-bold text-base"
         )}
-      </div>
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -270,20 +252,8 @@ function BandRow({ band }: { band: BandResult }) {
   );
 }
 
-function MonthlyBreakdownSection({
-  rows,
-  incomeCurrency,
-  exchangeRateToNgn,
-}: {
-  rows: MonthlyTaxRow[];
-  incomeCurrency?: ForeignCurrency;
-  exchangeRateToNgn?: number;
-}) {
+function MonthlyBreakdownSection({ rows }: { rows: MonthlyTaxRow[] }) {
   const hasExpenses = rows.some((r) => r.expenses > 0);
-  const showFx = !!incomeCurrency && !!exchangeRateToNgn && exchangeRateToNgn > 0;
-
-  const fx = (ngnAmount: number) =>
-    showFx ? formatForeignCurrency(ngnAmount, incomeCurrency!, exchangeRateToNgn!) : null;
 
   const totalIncome = rows.reduce((s, r) => s + r.grossIncomeNgn, 0);
   const totalExpenses = rows.reduce((s, r) => s + r.expenses, 0);
@@ -320,9 +290,6 @@ function MonthlyBreakdownSection({
                 <td className="py-1 pr-2">{MONTH_LABELS[row.month].slice(0, 3)}</td>
                 <td className="py-1 text-right tabular-nums">
                   {formatNaira(row.grossIncomeNgn)}
-                  {showFx && row.grossIncomeNgn > 0 && (
-                    <div className="text-muted-foreground">{fx(row.grossIncomeNgn)}</div>
-                  )}
                 </td>
                 {hasExpenses && (
                   <td className="py-1 text-right tabular-nums hidden sm:table-cell text-destructive">
@@ -331,15 +298,9 @@ function MonthlyBreakdownSection({
                 )}
                 <td className="py-1 text-right tabular-nums font-medium">
                   {formatNaira(row.taxOwed)}
-                  {showFx && row.taxOwed > 0 && (
-                    <div className="font-normal text-muted-foreground">{fx(row.taxOwed)}</div>
-                  )}
                 </td>
                 <td className="py-1 text-right tabular-nums">
                   {formatNaira(row.netIncome)}
-                  {showFx && row.netIncome > 0 && (
-                    <div className="text-muted-foreground">{fx(row.netIncome)}</div>
-                  )}
                 </td>
               </tr>
             ))}
@@ -349,9 +310,6 @@ function MonthlyBreakdownSection({
               <td className="py-1.5 pr-2">Total</td>
               <td className="py-1.5 text-right tabular-nums">
                 {formatNaira(totalIncome)}
-                {showFx && totalIncome > 0 && (
-                  <div className="font-normal text-muted-foreground">{fx(totalIncome)}</div>
-                )}
               </td>
               {hasExpenses && (
                 <td className="py-1.5 text-right tabular-nums hidden sm:table-cell text-destructive">
@@ -360,15 +318,9 @@ function MonthlyBreakdownSection({
               )}
               <td className="py-1.5 text-right tabular-nums">
                 {formatNaira(totalTax)}
-                {showFx && totalTax > 0 && (
-                  <div className="font-normal text-muted-foreground">{fx(totalTax)}</div>
-                )}
               </td>
               <td className="py-1.5 text-right tabular-nums">
                 {formatNaira(totalNet)}
-                {showFx && totalNet > 0 && (
-                  <div className="font-normal text-muted-foreground">{fx(totalNet)}</div>
-                )}
               </td>
             </tr>
           </tfoot>

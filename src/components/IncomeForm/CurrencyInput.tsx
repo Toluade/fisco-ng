@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { parseNairaInput } from "@/lib/utils/format";
+import { isNumericInput, parseNairaInput } from "@/lib/utils/format";
 
 interface CurrencyInputProps {
   id: string;
@@ -52,7 +52,7 @@ export function CurrencyInput({
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = e.target.value;
     // Allow digits, decimal point, commas (stripped on parse)
-    if (/^[\d,]*\.?\d*$/.test(raw) || raw === "") {
+    if (isNumericInput(raw)) {
       setRawInput(raw);
     }
   }

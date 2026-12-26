@@ -1,93 +1,15 @@
 import { FIRST_TAX_YEAR, MONTHS } from "../tax/types";
 import type { ForeignCurrency, Month, Payment } from "../tax/types";
 
-const STORAGE_KEY = "fisco-ng:ytd-incomes";
+// ─── Old month-by-month data ─────────────────────────────────────────────────
 
-export type YtdStorage = Partial<Record<Month, number>>;
-
-export function loadYtdIncomes(): YtdStorage {
+/** Reads a key the app no longer writes. Used once, to build the first yearly record. */
+function readLegacy<T extends object>(key: string): Partial<T> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (typeof parsed === "object" && parsed !== null) {
-      return parsed as YtdStorage;
-    }
-    return {};
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return typeof parsed === "object" && parsed !== null ? (parsed as Partial<T>) : {};
   } catch {
     return {};
-  }
-}
-
-export function saveYtdIncomes(incomes: YtdStorage): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(incomes));
-  } catch {
-    // localStorage unavailable (private mode, quota exceeded, etc.) — silently fail
-  }
-}
-
-// ─── YTD Expenses ─────────────────────────────────────────────────────────────
-
-const EXPENSES_KEY = "fisco-ng:ytd-expenses";
-
-export type YtdExpensesStorage = Partial<Record<Month, number>>;
-
-export function loadYtdExpenses(): YtdExpensesStorage {
-  try {
-    const raw = localStorage.getItem(EXPENSES_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (typeof parsed === "object" && parsed !== null) {
-      return parsed as YtdExpensesStorage;
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveYtdExpenses(expenses: YtdExpensesStorage): void {
-  try {
-    localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
-  } catch {
-    // localStorage unavailable — silently fail
-  }
-}
-
-// ─── Currency Prefs ───────────────────────────────────────────────────────────
-
-const CURRENCY_KEY = "fisco-ng:currency-prefs";
-
-export interface CurrencyPrefs {
-  incomeCurrency: ForeignCurrency;
-  exchangeRateToNgn: number;
-}
-
-export function loadCurrencyPrefs(): CurrencyPrefs | null {
-  try {
-    const raw = localStorage.getItem(CURRENCY_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "incomeCurrency" in parsed &&
-      "exchangeRateToNgn" in parsed
-    ) {
-      return parsed as CurrencyPrefs;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveCurrencyPrefs(prefs: CurrencyPrefs): void {
-  try {
-    localStorage.setItem(CURRENCY_KEY, JSON.stringify(prefs));
-  } catch {
-    // silently fail
   }
 }
 
@@ -120,8 +42,11 @@ export function emptyYearRecord(): YearRecord {
  * foreign payments stay out of the tax until their real rate is entered.
  */
 function migrateLegacyRecords(): FreelancerRecords {
-  const incomes = loadYtdIncomes();
-  const currency = loadCurrencyPrefs()?.incomeCurrency ?? "NGN";
+  const incomes = readLegacy<Record<Month, number>>("fisco-ng:ytd-incomes");
+  const expenses = readLegacy<Record<Month, number>>("fisco-ng:ytd-expenses");
+  const { incomeCurrency: currency = "NGN" } = readLegacy<{ incomeCurrency: ForeignCurrency }>(
+    "fisco-ng:currency-prefs"
+  );
   const empty = emptyYearRecord();
   return {
     years: {
@@ -135,7 +60,7 @@ function migrateLegacyRecords(): FreelancerRecords {
           currency,
           rateToNgn: null,
         })),
-        monthlyExpenses: { ...empty.monthlyExpenses, ...loadYtdExpenses() },
+        monthlyExpenses: { ...empty.monthlyExpenses, ...expenses },
       },
     },
     lastCurrency: currency,

@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { parseNairaInput } from "@/lib/utils/format";
+import { isNumericInput, parseNairaInput } from "@/lib/utils/format";
 import { useRef, useState } from "react";
 
 interface MonthIncomeRowProps {
@@ -10,7 +10,6 @@ interface MonthIncomeRowProps {
   onChange: (value: number) => void;
   disabled?: boolean; // future months
   isCurrent: boolean; // current calendar month
-  currencySymbol?: string; // default "₦"
 }
 
 export function MonthIncomeRow({
@@ -19,7 +18,6 @@ export function MonthIncomeRow({
   onChange,
   disabled,
   isCurrent,
-  currencySymbol = "₦",
 }: MonthIncomeRowProps) {
   const [raw, setRaw] = useState("");
   const [focused, setFocused] = useState(false);
@@ -44,7 +42,7 @@ export function MonthIncomeRow({
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const v = e.target.value;
-    if (/^[\d,]*\.?\d*$/.test(v) || v === "") {
+    if (isNumericInput(v)) {
       setRaw(v);
     }
   }
@@ -67,7 +65,7 @@ export function MonthIncomeRow({
       </span>
       <div className="relative flex-1">
         <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-          {currencySymbol}
+          ₦
         </span>
         <Input
           ref={inputRef}
