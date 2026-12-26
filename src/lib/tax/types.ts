@@ -149,6 +149,7 @@ export interface TaxCalculationResult {
   ytdReliefs?: ReliefItem[];
   totalYtdReliefs?: number;
   ytdGrossIncome?: number;
+  ytdIncomeByCurrency?: CurrencyTotals;
   ytdTaxableIncome?: number;
   ytdTaxOwed?: number;
   ytdNetIncome?: number;

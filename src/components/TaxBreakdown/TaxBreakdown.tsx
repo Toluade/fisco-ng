@@ -1,10 +1,10 @@
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { Separator } from "@/components/ui/separator";
-import type { BandResult, DeductionItem, MonthlyTaxRow, ReliefItem, TaxCalculationResult } from "@/lib/tax";
+import type { BandResult, CurrencyTotals, DeductionItem, ForeignCurrency, MonthlyTaxRow, ReliefItem, TaxCalculationResult } from "@/lib/tax";
 import { MONTH_LABELS } from "@/lib/tax";
 import { cn } from "@/lib/utils";
-import { formatNaira, formatPercent } from "@/lib/utils/format";
+import { formatMoney, formatNaira, formatPercent } from "@/lib/utils/format";
 
 interface TaxBreakdownProps {
   result: TaxCalculationResult;
@@ -24,6 +24,7 @@ export function TaxBreakdown({ result, mode }: TaxBreakdownProps) {
     annualTax,
     bandBreakdown,
     ytdGrossIncome,
+    ytdIncomeByCurrency = {},
     ytdTaxableIncome,
     ytdTaxOwed,
     monthlyTax,
@@ -132,7 +133,10 @@ export function TaxBreakdown({ result, mode }: TaxBreakdownProps) {
         {!isEmployed && monthlyTaxBreakdown && monthlyTaxBreakdown.length > 0 && (
           <>
             <Separator />
-            <MonthlyBreakdownSection rows={monthlyTaxBreakdown} />
+            <MonthlyBreakdownSection
+              rows={monthlyTaxBreakdown}
+              incomeByCurrency={ytdIncomeByCurrency}
+            />
           </>
         )}
       </div>
@@ -252,7 +256,24 @@ function BandRow({ band }: { band: BandResult }) {
   );
 }
 
-function MonthlyBreakdownSection({ rows }: { rows: MonthlyTaxRow[] }) {
+/** What was actually paid, one line per currency. Nothing to add when it was all naira. */
+function OriginalAmounts({ totals }: { totals: CurrencyTotals }) {
+  const entries = Object.entries(totals) as [ForeignCurrency, number][];
+  if (entries.every(([currency]) => currency === "NGN")) return null;
+  return entries.map(([currency, amount]) => (
+    <div key={currency} className="font-normal text-muted-foreground">
+      {formatMoney(amount, currency)}
+    </div>
+  ));
+}
+
+function MonthlyBreakdownSection({
+  rows,
+  incomeByCurrency,
+}: {
+  rows: MonthlyTaxRow[];
+  incomeByCurrency: CurrencyTotals;
+}) {
   const hasExpenses = rows.some((r) => r.expenses > 0);
 
   const totalIncome = rows.reduce((s, r) => s + r.grossIncomeNgn, 0);
@@ -284,12 +305,18 @@ function MonthlyBreakdownSection({ rows }: { rows: MonthlyTaxRow[] }) {
                 key={row.month}
                 className={cn(
                   "border-b border-border/50",
-                  row.taxOwed === 0 && "opacity-50"
+                  row.taxOwed === 0 && row.missingRateCount === 0 && "opacity-50"
                 )}
               >
                 <td className="py-1 pr-2">{MONTH_LABELS[row.month].slice(0, 3)}</td>
                 <td className="py-1 text-right tabular-nums">
                   {formatNaira(row.grossIncomeNgn)}
+                  <OriginalAmounts totals={row.incomeByCurrency} />
+                  {row.missingRateCount > 0 && (
+                    <div className="text-amber-800 dark:text-amber-300">
+                      {row.missingRateCount} without a rate
+                    </div>
+                  )}
                 </td>
                 {hasExpenses && (
                   <td className="py-1 text-right tabular-nums hidden sm:table-cell text-destructive">
@@ -310,6 +337,7 @@ function MonthlyBreakdownSection({ rows }: { rows: MonthlyTaxRow[] }) {
               <td className="py-1.5 pr-2">Total</td>
               <td className="py-1.5 text-right tabular-nums">
                 {formatNaira(totalIncome)}
+                <OriginalAmounts totals={incomeByCurrency} />
               </td>
               {hasExpenses && (
                 <td className="py-1.5 text-right tabular-nums hidden sm:table-cell text-destructive">
