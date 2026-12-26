@@ -131,6 +131,8 @@ export interface TaxCalculationResult {
   monthlyNetIncome?: number;
 
   // YTD figures (self-employed mode)
+  ytdReliefs?: ReliefItem[];
+  totalYtdReliefs?: number;
   ytdGrossIncome?: number;
   ytdTaxableIncome?: number;
   ytdTaxOwed?: number;

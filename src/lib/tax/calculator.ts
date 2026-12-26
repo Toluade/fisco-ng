@@ -197,6 +197,8 @@ function calculateSelfEmployed(inputs: SelfEmployedInputs): TaxCalculationResult
     annualTaxableIncome: projectedAnnualTaxableIncome,
     annualTax: projectedAnnualTax,
     bandBreakdown,
+    ytdReliefs,
+    totalYtdReliefs,
     ytdGrossIncome,
     ytdTaxableIncome,
     ytdTaxOwed,

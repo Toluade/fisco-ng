@@ -20,6 +20,8 @@ export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }
     totalAnnualDeductions,
     annualReliefs,
     totalAnnualReliefs,
+    ytdReliefs = [],
+    totalYtdReliefs = 0,
     annualTaxableIncome,
     annualTax,
     bandBreakdown,
@@ -42,6 +44,8 @@ export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }
   const grossValue = isEmployed ? annualGrossIncome : (ytdGrossIncome ?? 0);
   const taxableLabel = isEmployed ? "Annual Taxable Income" : "YTD Taxable Income";
   const taxableValue = isEmployed ? annualTaxableIncome : (ytdTaxableIncome ?? 0);
+  const reliefs = isEmployed ? annualReliefs : ytdReliefs;
+  const totalReliefs = isEmployed ? totalAnnualReliefs : totalYtdReliefs;
   const taxLabel = isEmployed ? "Annual Tax" : "YTD Tax Owed";
   const taxValue = isEmployed ? annualTax : (ytdTaxOwed ?? 0);
 
@@ -86,15 +90,15 @@ export function TaxBreakdown({ result, mode, incomeCurrency, exchangeRateToNgn }
         )}
 
         {/* Reliefs */}
-        {annualReliefs.length > 0 && (
+        {reliefs.length > 0 && (
           <div className="space-y-1">
-            {annualReliefs.map((r) => (
+            {reliefs.map((r) => (
               <ReliefRow key={r.label} relief={r} />
             ))}
-            {annualReliefs.length > 1 && (
+            {reliefs.length > 1 && (
               <BreakdownRow
                 label="Total Reliefs"
-                value={`− ${formatNaira(totalAnnualReliefs)}`}
+                value={`− ${formatNaira(totalReliefs)}`}
                 className="text-destructive"
               />
             )}
