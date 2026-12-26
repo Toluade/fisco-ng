@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmployedForm } from "@/components/IncomeForm/EmployedForm";
 import { SelfEmployedForm } from "@/components/IncomeForm/SelfEmployedForm";
@@ -35,12 +37,19 @@ export function TaxCalculatorPage() {
     buildEmployedInputs
   );
   const [records, setRecords] = useState(loadRecords);
+  const [pickedYear, setPickedYear] = useState<number | null>(null); // null follows the calendar
 
   // Read on every render, so a tab left open past midnight on the last day of a
   // month still counts payments dated in the new one
   const today = new Date();
-  const currentMonthIndex = today.getMonth(); // 0-based
   const currentYear = Math.max(FIRST_TAX_YEAR, today.getFullYear());
+  const year = pickedYear ?? currentYear;
+  const yearComplete = year < currentYear;
+  const lastMonthIndex = yearComplete ? 11 : today.getMonth(); // 0-based
+  const taxYears = Array.from(
+    { length: currentYear - FIRST_TAX_YEAR + 1 },
+    (_, i) => currentYear - i
+  );
 
   useEffect(() => {
     saveRecords(records);
@@ -49,11 +58,11 @@ export function TaxCalculatorPage() {
   const selfEmployedInputs = useMemo<SelfEmployedInputs>(
     () => ({
       employmentType: "self-employed",
-      year: currentYear,
-      currentMonth: currentMonthIndex,
-      ...(records.years[currentYear] ?? emptyYearRecord()),
+      year,
+      currentMonth: lastMonthIndex,
+      ...(records.years[year] ?? emptyYearRecord()),
     }),
-    [records.years, currentYear, currentMonthIndex]
+    [records.years, year, lastMonthIndex]
   );
 
   const handleEmployedChange = useCallback((updates: Partial<EmployedInputs>) => {
@@ -66,11 +75,11 @@ export function TaxCalculatorPage() {
         ...prev,
         years: {
           ...prev.years,
-          [currentYear]: { ...(prev.years[currentYear] ?? emptyYearRecord()), ...updates },
+          [year]: { ...(prev.years[year] ?? emptyYearRecord()), ...updates },
         },
       }));
     },
-    [currentYear]
+    [year]
   );
 
   // Derived results — synchronous, no useEffect
@@ -105,15 +114,38 @@ export function TaxCalculatorPage() {
 
         {/* ── Self-Employed Tab ── */}
         <TabsContent value="self-employed" className="space-y-6">
+          {taxYears.length > 1 && (
+            <div className="flex items-center gap-3">
+              <Label htmlFor="tax-year">Tax year</Label>
+              <Select
+                id="tax-year"
+                className="w-28"
+                value={year}
+                onChange={(e) => setPickedYear(Number(e.target.value))}
+              >
+                {taxYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           <SelfEmployedForm
+            key={year} // drops a half-filled form when the year changes
+            yearComplete={yearComplete}
             inputs={selfEmployedInputs}
             ytdGrossIncome={selfEmployedResult.ytdGrossIncome ?? 0}
             defaultCurrency={records.lastCurrency}
             onChange={handleSelfEmployedChange}
             onCurrencyUsed={(lastCurrency) => setRecords((prev) => ({ ...prev, lastCurrency }))}
           />
-          <SelfEmployedSummary result={selfEmployedResult} />
-          <TaxBreakdown result={selfEmployedResult} mode="self-employed" />
+          <SelfEmployedSummary result={selfEmployedResult} yearComplete={yearComplete} />
+          <TaxBreakdown
+            result={selfEmployedResult}
+            mode="self-employed"
+            yearComplete={yearComplete}
+          />
         </TabsContent>
       </Tabs>
     </main>

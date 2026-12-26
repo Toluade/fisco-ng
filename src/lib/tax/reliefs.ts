@@ -113,7 +113,7 @@ export function computeSelfEmployedReliefs(
       source: "NTA 2025 §20",
     });
     ytdReliefs.push({
-      label: "Work Expenses (YTD)",
+      label: "Work Expenses",
       annualAmount: ytdExpenses,
       monthlyAmount: avgMonthly,
       source: "NTA 2025 §20",

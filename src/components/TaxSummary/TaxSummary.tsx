@@ -1,4 +1,5 @@
 import type { TaxCalculationResult } from "@/lib/tax";
+import { cn } from "@/lib/utils";
 import { formatNaira, formatPercent } from "@/lib/utils/format";
 import { SummaryCard } from "./SummaryCard";
 
@@ -49,9 +50,10 @@ export function EmployedSummary({ result }: EmployedSummaryProps) {
 
 interface SelfEmployedSummaryProps {
   result: TaxCalculationResult;
+  yearComplete: boolean; // a past year: nothing left to project
 }
 
-export function SelfEmployedSummary({ result }: SelfEmployedSummaryProps) {
+export function SelfEmployedSummary({ result, yearComplete }: SelfEmployedSummaryProps) {
   const {
     ytdTaxOwed = 0,
     projectedAnnualTax = 0,
@@ -66,30 +68,39 @@ export function SelfEmployedSummary({ result }: SelfEmployedSummaryProps) {
 
   if (ytdGrossIncome === 0) return warning || null;
 
+  const period = yearComplete ? "" : "YTD ";
   const remainingMonths = 12 - monthsElapsed;
 
   return (
     <div className="space-y-3">
       {warning}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-3",
+          yearComplete ? "sm:grid-cols-3" : "sm:grid-cols-4"
+        )}
+      >
         <SummaryCard
-          label="YTD Tax Owed"
+          className={cn(yearComplete && "col-span-2 sm:col-span-1")}
+          label={`${period}Tax Owed`}
           value={formatNaira(ytdTaxOwed)}
           subValue={`${monthsElapsed} month${monthsElapsed !== 1 ? "s" : ""}`}
           highlight
         />
-        <SummaryCard
-          label="Projected Annual Tax"
-          value={formatNaira(projectedAnnualTax)}
-          subValue="based on YTD average"
-        />
+        {!yearComplete && (
+          <SummaryCard
+            label="Projected Annual Tax"
+            value={formatNaira(projectedAnnualTax)}
+            subValue="based on YTD average"
+          />
+        )}
         <SummaryCard
           label="Effective Rate"
           value={formatPercent(effectiveRate)}
-          subValue="on YTD gross"
+          subValue={yearComplete ? "on gross income" : "on YTD gross"}
         />
         <SummaryCard
-          label="YTD Net Income"
+          label={`${period}Net Income`}
           value={formatNaira(ytdNetIncome)}
           subValue={
             remainingMonths > 0

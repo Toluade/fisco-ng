@@ -8,6 +8,7 @@ import { PaymentLog } from "./PaymentLog";
 
 interface SelfEmployedFormProps {
   inputs: SelfEmployedInputs;
+  yearComplete: boolean; // a past year, with all 12 months open
   ytdGrossIncome: number;
   defaultCurrency: ForeignCurrency;
   onChange: (
@@ -18,6 +19,7 @@ interface SelfEmployedFormProps {
 
 export function SelfEmployedForm({
   inputs,
+  yearComplete,
   ytdGrossIncome,
   defaultCurrency,
   onChange,
@@ -33,13 +35,14 @@ export function SelfEmployedForm({
   }
 
   // Summaries
+  const period = yearComplete ? "" : " YTD";
   const incomeSummary =
-    inputs.payments.length > 0 ? `${formatNaira(ytdGrossIncome)} YTD` : "None logged";
+    inputs.payments.length > 0 ? `${formatNaira(ytdGrossIncome)}${period}` : "None logged";
 
   const ytdExpenses = MONTHS.slice(0, inputs.currentMonth + 1)
     .reduce((s, m) => s + (inputs.monthlyExpenses[m] ?? 0), 0);
   const expensesSummary = ytdExpenses > 0
-    ? `${formatNaira(ytdExpenses)} YTD`
+    ? `${formatNaira(ytdExpenses)}${period}`
     : "None";
 
   const deductionsSummary = inputs.annualRent > 0
@@ -87,7 +90,7 @@ export function SelfEmployedForm({
               monthIndex={idx}
               value={inputs.monthlyExpenses[month] ?? 0}
               onChange={(v) => handleExpenseChange(month, v)}
-              isCurrent={idx === inputs.currentMonth}
+              isCurrent={!yearComplete && idx === inputs.currentMonth}
             />
           ))}
         </div>
