@@ -166,9 +166,11 @@ function calculateSelfEmployed(inputs: SelfEmployedInputs): TaxCalculationResult
 
   // Sum YTD income (months up to and including currentMonth)
   const elapsedMonths = MONTHS.slice(0, monthsElapsed) as Month[];
-  const { ngn: ytdGrossIncome, missingRateCount } = totalPayments(
-    inputs.payments.filter((p) => elapsedMonths.includes(p.month))
-  );
+  const {
+    ngn: ytdGrossIncome,
+    byCurrency: ytdIncomeByCurrency,
+    missingRateCount,
+  } = totalPayments(inputs.payments.filter((p) => elapsedMonths.includes(p.month)));
 
   // Reliefs
   const { annualReliefs, ytdReliefs } = computeSelfEmployedReliefs(inputs, monthsElapsed);
@@ -210,6 +212,7 @@ function calculateSelfEmployed(inputs: SelfEmployedInputs): TaxCalculationResult
     ytdReliefs,
     totalYtdReliefs,
     ytdGrossIncome,
+    ytdIncomeByCurrency,
     ytdTaxableIncome,
     ytdTaxOwed,
     ytdNetIncome,

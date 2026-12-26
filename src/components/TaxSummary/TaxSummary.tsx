@@ -59,39 +59,58 @@ export function SelfEmployedSummary({ result }: SelfEmployedSummaryProps) {
     ytdNetIncome = 0,
     ytdGrossIncome = 0,
     monthsElapsed = 0,
+    missingRateCount = 0,
   } = result;
 
-  if (ytdGrossIncome === 0) return null;
+  const warning = missingRateCount > 0 && <MissingRateWarning count={missingRateCount} />;
+
+  if (ytdGrossIncome === 0) return warning || null;
 
   const remainingMonths = 12 - monthsElapsed;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <SummaryCard
-        label="YTD Tax Owed"
-        value={formatNaira(ytdTaxOwed)}
-        subValue={`${monthsElapsed} month${monthsElapsed !== 1 ? "s" : ""}`}
-        highlight
-      />
-      <SummaryCard
-        label="Projected Annual Tax"
-        value={formatNaira(projectedAnnualTax)}
-        subValue="based on YTD average"
-      />
-      <SummaryCard
-        label="Effective Rate"
-        value={formatPercent(effectiveRate)}
-        subValue="on YTD gross"
-      />
-      <SummaryCard
-        label="YTD Net Income"
-        value={formatNaira(ytdNetIncome)}
-        subValue={
-          remainingMonths > 0
-            ? `${remainingMonths} month${remainingMonths !== 1 ? "s" : ""} remaining`
-            : "Year complete"
-        }
-      />
+    <div className="space-y-3">
+      {warning}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <SummaryCard
+          label="YTD Tax Owed"
+          value={formatNaira(ytdTaxOwed)}
+          subValue={`${monthsElapsed} month${monthsElapsed !== 1 ? "s" : ""}`}
+          highlight
+        />
+        <SummaryCard
+          label="Projected Annual Tax"
+          value={formatNaira(projectedAnnualTax)}
+          subValue="based on YTD average"
+        />
+        <SummaryCard
+          label="Effective Rate"
+          value={formatPercent(effectiveRate)}
+          subValue="on YTD gross"
+        />
+        <SummaryCard
+          label="YTD Net Income"
+          value={formatNaira(ytdNetIncome)}
+          subValue={
+            remainingMonths > 0
+              ? `${remainingMonths} month${remainingMonths !== 1 ? "s" : ""} remaining`
+              : "Year complete"
+          }
+        />
+      </div>
     </div>
+  );
+}
+
+function MissingRateWarning({ count }: { count: number }) {
+  return (
+    <p
+      role="status"
+      className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300"
+    >
+      {count === 1
+        ? "1 payment needs a CBN rate. It isn't counted yet, so your tax is incomplete."
+        : `${count} payments need a CBN rate. They aren't counted yet, so your tax is incomplete.`}
+    </p>
   );
 }

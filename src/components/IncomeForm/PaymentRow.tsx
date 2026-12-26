@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Payment } from "@/lib/tax";
 import { paymentToNgn } from "@/lib/tax";
@@ -5,7 +6,6 @@ import { formatInputValue, formatMoney, formatNaira, formatShortDate } from "@/l
 import { Pencil, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { MissingRateBadge } from "./MissingRateBadge";
 
 interface PaymentRowProps {
   payment: Payment;
@@ -56,8 +56,15 @@ export function PaymentRow({ payment, canEdit, onEdit, onDelete }: PaymentRowPro
             at ₦{formatInputValue(payment.rateToNgn ?? 0)} = {formatNaira(ngn)}
           </p>
         )}
+        {ngn === null && (
+          <Badge
+            variant="outline"
+            className="mt-1 border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+          >
+            Rate needed
+          </Badge>
+        )}
       </div>
-      {ngn === null && <MissingRateBadge />}
       <div className="flex shrink-0">
         <Button
           variant="ghost"
